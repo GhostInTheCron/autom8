@@ -483,7 +483,7 @@ class AddonFloat : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewModel
                         if (liveOn.value) Box(Modifier.size(56.dp).pointerInput(Unit) { detectTapGestures { engine?.interrupt() } }, contentAlignment = Alignment.Center) {
                             FaceBlob(faceState.value, inLevel.floatValue, outLevel.floatValue, emotion.value, 52, face = look.value.showFace, look = look.value) }
                         Column(Modifier.weight(1f).padding(start = if (liveOn.value) 8.dp else 0.dp)) {
-                            Text(page?.title?.ifBlank { null } ?: UserAddons.get(app.db, request.addon)?.name.orEmpty(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text(page?.title?.ifBlank { null } ?: UserAddons.get(app.db, request.addon)?.name.orEmpty(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             if (liveOn.value) Text(when { muted.value -> "Microphone off"; else -> when (faceState.value) { FaceState.Connecting -> "Waking up…"; FaceState.Listening -> "Listening"; FaceState.Hearing -> "Hearing you…"; FaceState.Thinking -> "Thinking…"; FaceState.Speaking -> "Speaking"; FaceState.Closed -> "Offline" } },
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }

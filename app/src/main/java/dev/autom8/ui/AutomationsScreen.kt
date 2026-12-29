@@ -77,7 +77,7 @@ import kotlinx.coroutines.launch
         }
         val search: @Composable () -> Unit = {
             if (flows.isNotEmpty()) Column {
-                OutlinedTextField(query, { query = it }, placeholder = { Text("Search automations") }, leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                OutlinedTextField(query, { query = it }, placeholder = { FitText("Search automations") }, leadingIcon = { Icon(Icons.Outlined.Search, null) },
                     trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, "Clear search") } },
                     singleLine = true, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth())
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -197,7 +197,7 @@ import kotlinx.coroutines.launch
                     Text(if (isModule) "Module" else if (a.trigger == "manual") "Run by hand" else info.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (last != null) Box(Modifier.size(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(runColor(last.state)))
-                        Text(if (waiting) " Waiting for the charger" else if (last != null) " " + relativeTime(last.started) else "Not run yet", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.weight(1f))
+                        Text(if (waiting) " Waiting for the charger" else if (last != null) " " + relativeTime(last.started) else "Not run yet", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         if (!isModule) FilledTonalIconButton(onClick = { Scheduler.enqueue(app, a); onMessage("Running ${a.name}") }, modifier = Modifier.size(34.dp)) { Icon(Icons.Outlined.PlayArrow, "Run ${a.name}", Modifier.size(18.dp)) }
                         Box { ActionMenu(menu, { menu = false }, actions, title = a.name) }
                     }
@@ -227,8 +227,8 @@ import kotlinx.coroutines.launch
                 IconBadge(look.icon?.let { AutomationLooks.Icons[it] } ?: info.icon, if (a.enabled) look.color ?: Accent.Trigger else MaterialTheme.colorScheme.onSurfaceVariant)
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text(a.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (dev.autom8.runtime.Modules.isModule(a)) Text("Module · require(\"${a.name}\")", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
-                    else Text(if (a.trigger == "manual") "Runs when you tap Run" else (dev.autom8.runtime.TriggerOptions.summaryFor(app, a.trigger, a.id)?.takeIf { a.trigger in setOf("interval", "time.daily", "automation.finished") } ?: "When ${info.label.replaceFirstChar { it.lowercase() }}") + dev.autom8.runtime.TriggerSlots.extras(app, a.id).size.let { if (it > 0) " · +$it more" else "" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    if (dev.autom8.runtime.Modules.isModule(a)) Text("Module · require(\"${a.name}\")", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                    else Text(if (a.trigger == "manual") "Runs when you tap Run" else (dev.autom8.runtime.TriggerOptions.summaryFor(app, a.trigger, a.id)?.takeIf { a.trigger in setOf("interval", "time.daily", "automation.finished") } ?: "When ${info.label.replaceFirstChar { it.lowercase() }}") + dev.autom8.runtime.TriggerSlots.extras(app, a.id).size.let { if (it > 0) " · +$it more" else "" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
                 if (!dev.autom8.runtime.Modules.isModule(a)) Switch(a.enabled, { v ->
                     val next = a.copy(enabled = v && !Setup.offer(app, a)); app.db.save(next); Scheduler.configure(app, next); if (!v) Scheduler.cancel(app, a.id); onChanged()

@@ -143,7 +143,7 @@ private fun UserAddons.Element.text(key: String, max: Int = 200) = data[key]?.to
     Surface(modifier.then(if (action != null) Modifier.clickable { act(e, action, emptyMap()) } else Modifier), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.padding(12.dp)) {
             IconBadge(icon(e.data["icon"]), Accent.Lua, 32)
-            Text(e.text("value", 16), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp), maxLines = 1)
+            FitText(e.text("value", 16), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
             Text(e.text("label", 24), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -277,7 +277,8 @@ private fun UserAddons.Element.text(key: String, max: Int = 200) = data[key]?.to
             @android.webkit.JavascriptInterface fun focus(on: Boolean) {}
             @android.webkit.JavascriptInterface fun sensors(on: Boolean) {}
         }
-        dev.autom8.system.Renderer.webView(c, null, null).apply {
+        val online = dev.autom8.data.UserAddons.get(app.db, e.addon)?.let { a -> dev.autom8.data.UserAddons.library(app.db, a) }?.grants.orEmpty().contains("network")
+        dev.autom8.system.Renderer.webView(c, null, null, online).apply {
             addJavascriptInterface(bridge, "Autom8Overlay"); view[0] = this
             if (grab) setOnTouchListener { v, ev -> if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) v.parent?.requestDisallowInterceptTouchEvent(true); false }
             loadUrl(dev.autom8.system.Renderer.ORIGIN + "/render/overlay.html")

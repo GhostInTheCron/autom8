@@ -1226,5 +1226,9 @@ private fun accessExplanation(key: String) = when (key) {
     "gestures" -> "Save and delete drawn gestures, and switch the edge handle, drawing anywhere on the screen, drawing after waking and the gesture pad icon on or off."
     "automations" -> "Write new automations and change existing ones with AI. New ones start switched off with no access; a changed one never gets new access by itself."
     "microphone" -> "Use the microphone, for example for sonar. Nothing is recorded or saved."
+    "clipboard" -> "Read what you copied and put text on the clipboard."
+    "runAutomations" -> "Start your other automations and fire Custom triggers. Each one runs with its own access, and one that is switched off isn't started."
+    "files" -> "Read, list, rename, delete and export the files kept in Autom8. Saving a file needs no access."
+    "personal" -> "Read your saved places, today's screen time and the list of installed apps."
     else -> ""
 }

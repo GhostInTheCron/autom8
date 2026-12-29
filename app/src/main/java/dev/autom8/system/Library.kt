@@ -285,13 +285,22 @@ object Library {
     fun removeReview(c: Context, id: String, user: String? = null) { call(c, "DELETE", "/items/${enc(id)}/reviews" + (user?.let { "/${enc(it)}" } ?: "")) }
 
     /** A link into the library opened from the website or the browser: autom8://library/item/<id>, a person, or the end of a Google sign-in. */
+    /** Notes that sign-in in the browser was started from here, so the link that comes back is expected. */
+    fun startedSignIn(c: Context) { c.getSharedPreferences("local_keys", Context.MODE_PRIVATE).edit().putLong("signin", System.currentTimeMillis()).apply() }
+    private fun takeSignIn(c: Context): Boolean {
+        val prefs = c.getSharedPreferences("local_keys", Context.MODE_PRIVATE)
+        val at = prefs.getLong("signin", 0L); prefs.edit().remove("signin").apply()
+        return at > 0 && System.currentTimeMillis() - at in 0..600_000
+    }
     fun link(c: Context, uri: android.net.Uri) {
         if (uri.scheme != "autom8" || uri.host != "library") return
         val parts = uri.pathSegments
         when {
             parts.firstOrNull() == "item" && parts.size >= 2 && parts[1].matches(Regex("[A-Za-z0-9_-]{4,40}")) -> open.value = parts[1]
             parts.firstOrNull() == "user" && parts.size >= 2 && parts[1].matches(Regex("[A-Za-z0-9_]{3,20}")) -> open.value = "@" + parts[1]
-            parts.firstOrNull() == "auth" -> { open.value = open.value ?: ""; uri.getQueryParameter("code")?.takeIf { it.length in 20..100 }?.let { code -> Thread { runCatching { exchange(c.applicationContext, code) } }.start() } }
+            // A sign-in code is taken only when sign-in was started here in the last ten minutes, and once: a link from a web page
+            // or another app can't sign this phone in to somebody else's account.
+            parts.firstOrNull() == "auth" -> { open.value = open.value ?: ""; if (takeSignIn(c)) uri.getQueryParameter("code")?.takeIf { it.length in 20..100 }?.let { code -> Thread { runCatching { exchange(c.applicationContext, code) } }.start() } }
             else -> open.value = ""
         }
     }

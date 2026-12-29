@@ -157,7 +157,7 @@ import kotlinx.coroutines.withContext
                     }
                     Button(onClick = { HiddenScreen.paused.value = !inControl; if (inControl) keyboard = false }, modifier = Modifier.weight(1f).height(52.dp), contentPadding = PaddingValues(horizontal = 12.dp),
                         colors = if (inControl) ButtonDefaults.buttonColors() else ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary, contentColor = MaterialTheme.colorScheme.onTertiary)) {
-                        Icon(if (inControl) Icons.Outlined.SmartToy else Icons.Outlined.PanTool, null); Spacer(Modifier.width(8.dp)); Text(if (inControl) "Hand back" else "Take over", maxLines = 1)
+                        Icon(if (inControl) Icons.Outlined.SmartToy else Icons.Outlined.PanTool, null); Spacer(Modifier.width(8.dp)); FitText(if (inControl) "Hand back" else "Take over")
                     }
                 }
             }

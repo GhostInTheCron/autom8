@@ -529,7 +529,7 @@ private fun reflow(l: Layout, columns: Int, rows: Int, dockColumns: Int = column
             Box(Modifier.fillMaxWidth().height(28.dp).pointerInput(Unit) { var dy = 0f; detectVerticalDragGestures(onDragStart = { dy = 0f }, onDragEnd = { if (dy > 80) onClose() }) { _, d -> dy += d } }, contentAlignment = Alignment.Center) {
                 Box(Modifier.size(36.dp, 4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.5f)))
             }
-            OutlinedTextField(query, { query = it.take(60) }, Modifier.fillMaxWidth().focusRequester(ask).padding(bottom = 8.dp), placeholder = { Text("Search apps") }, singleLine = true,
+            OutlinedTextField(query, { query = it.take(60) }, Modifier.fillMaxWidth().focusRequester(ask).padding(bottom = 8.dp), placeholder = { FitText("Search apps") }, singleLine = true,
                 leadingIcon = { Icon(Icons.Outlined.Search, null) }, trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = ""; focus.clearFocus() }) { Icon(Icons.Outlined.Close, "Clear") } },
                 shape = Rounded, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { shown.firstOrNull()?.let(onOpen); focus.clearFocus() }))
             if (query.isNotBlank() && shown.isEmpty()) Text("No app called that", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(4.dp))

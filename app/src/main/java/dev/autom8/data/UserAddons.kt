@@ -164,6 +164,20 @@ object UserAddons {
 
     fun all(db: Database): List<UserAddon> = db.values(NS).values.mapNotNull { (it as? Map<*, *>)?.let { m -> runCatching { UserAddon.from(m) }.getOrNull() } }.sortedBy { it.name.lowercase() }
     fun get(db: Database, id: String): UserAddon? = (db.get(NS, id) as? Map<*, *>)?.let { UserAddon.from(it) }
+
+    // ------------------------------------------------------------ Groups on the Add-ons page
+    /** The group each add-on was put in, by add-on id (add-ons that came with the app included). An add-on in no group is left out. */
+    fun groups(db: Database): Map<String, String> = (db.get("settings", GROUPS) as? Map<*, *>).orEmpty().mapNotNull { (k, v) -> (v as? String)?.takeIf { it.isNotBlank() }?.let { k.toString() to it } }.toMap()
+    /** Puts the add-on in [group], or takes it out of its group when [group] is blank. */
+    fun setGroup(db: Database, id: String, group: String) {
+        val next = groups(db).toMutableMap(); if (group.isBlank()) next.remove(id) else next[id] = group.trim().take(60)
+        db.set("settings", GROUPS, next)
+    }
+    /** Renames a group, or ungroups its add-ons when [to] is blank. */
+    fun renameGroup(db: Database, from: String, to: String) {
+        db.set("settings", GROUPS, groups(db).mapNotNull { (id, g) -> if (g != from) id to g else to.trim().take(60).takeIf { it.isNotEmpty() }?.let { id to it } }.toMap())
+    }
+    private const val GROUPS = "addons.groups"
     fun save(db: Database, a: UserAddon) = db.set(NS, a.id, a.toMap())
     fun library(db: Database, a: UserAddon): Automation? = db.automation(a.library)
     /** The add-on a library belongs to, if this automation is one. */
@@ -221,6 +235,8 @@ object UserAddons {
 
     /** Automations that belong to add-ons (their code, what they do by themselves, their runners): kept out of the automations list. */
     fun hidden(db: Database): Set<String> = all(db).flatMap { listOf(it.library) + it.automations + runners(db, it).values }.toSet()
+    /** The hidden automations that run this add-on's own functions. */
+    fun runnerIds(db: Database, a: UserAddon): Collection<String> = runners(db, a).values
     private fun runners(db: Database, a: UserAddon): Map<String, String> = (db.get("settings", "addon.runners.${a.id}") as? Map<*, *>).orEmpty().entries.associate { it.key.toString() to it.value.toString() }
     fun has(db: Database, a: UserAddon, function: String) = library(db, a)?.let { lib -> everyFunction(lib.source).any { it.name == function } } == true
 
@@ -377,6 +393,7 @@ object UserAddons {
         db.values("addon.settings.${a.id}").keys.forEach { db.removeValue("addon.settings.${a.id}", it) }
         db.values(dataNs(a.id)).keys.forEach { db.removeValue(dataNs(a.id), it) }
         a.settings.filter { it.type == "secret" }.forEach { runCatching { app.secrets.delete(secretName(a.id, it.key)) } }
+        setGroup(db, a.id, "")
         db.removeValue("settings", "addon.runners.${a.id}"); db.removeValue("settings", "addon.offWith.${a.id}"); db.removeValue(NS, a.id); app.refreshRegistry()
     }
 

@@ -356,7 +356,7 @@ private fun shift(blocks: List<Block>, id: String, delta: Int): List<Block> {
         Column(Modifier.alpha(if (disabled) .55f else 1f)) {
             Row(Modifier.fillMaxWidth().background(color.copy(alpha = .22f)).padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(blockIcon(shown), null, tint = color, modifier = Modifier.size(15.dp))
-                Text((if (disabled) "OFF · " else "") + kindLabel(shown).uppercase(), Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelSmall, color = color, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text((if (disabled) "OFF · " else "") + kindLabel(shown).uppercase(), Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelSmall, color = color, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
             Text(blockTitle(shown) { triggerLabel(app.registry.symbols().find { s -> s.path == "events.types.$it" }?.canonical ?: it) },
                 Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)

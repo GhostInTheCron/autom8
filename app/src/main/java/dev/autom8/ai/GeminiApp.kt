@@ -62,7 +62,7 @@ object GeminiApp {
     /** Runs a piece of Lua with full access as Autom8 itself (not one of the person's automations) and gives back its result. */
     private fun lua(context: Context, code: String, input: Map<*, *>, timeout: Long = 30_000): String {
         val app = context.autom8
-        val a = dev.autom8.data.Automation(id = RUNS, name = "Autom8", source = "local i = event.input or {}\n$code", grants = setOf("messagesRead", "messagesSend", "memory", "ai", "speech", "network", "notifications", "launch", "secrets", "notificationEvents", "sharedData", "deviceControl", "settings", "uiControl", "shizuku", "media", "calendar", "contacts", "phoneCalls"), timeoutSeconds = (timeout / 1000).toInt())
+        val a = dev.autom8.data.Automation(id = RUNS, name = "Autom8", source = "local i = event.input or {}\n$code", grants = setOf("messagesRead", "messagesSend", "memory", "ai", "speech", "network", "notifications", "launch", "secrets", "notificationEvents", "sharedData", "deviceControl", "settings", "uiControl", "shizuku", "media", "calendar", "contacts", "phoneCalls", "clipboard", "runAutomations", "files", "personal", "health"), timeoutSeconds = (timeout / 1000).toInt())
         val run = java.util.UUID.randomUUID().toString()
         app.db.start(a, run)
         return try {

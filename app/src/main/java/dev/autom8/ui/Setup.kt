@@ -255,7 +255,7 @@ internal object Setup {
                     if (i > 0) RowDivider()
                     val ok = done[s.id] == true
                     ListRow(s.title, if (s === current) null else s.why, if (ok) Icons.Outlined.CheckCircle else s.icon, if (ok) runColor("succeeded") else if (s === current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        trailing = { when { ok -> StatusPill("Allowed", runColor("succeeded")); s.id in skipped -> TextButton(onClick = { skipped = skipped - s.id }) { Text("Set up") }; s.optional && s !== current -> Text("Optional", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } })
+                        wideTrailing = true, trailing = { when { ok -> StatusPill("Allowed", runColor("succeeded")); s.id in skipped -> TextButton(onClick = { skipped = skipped - s.id }) { Text("Set up") }; s.optional && s !== current -> Text("Optional", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } })
                     if (s === current) Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(s.why, style = MaterialTheme.typography.bodyMedium)
                         val stuck = s.id in refused

@@ -594,7 +594,7 @@ private fun providerFor(p: AiProfile?) = when { p == null -> null; p.kind == "an
                 }) { if (loading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Text("Load models") }
             }
             if (models.isNotEmpty()) {
-                if (models.size > 8) OutlinedTextField(filter, { filter = it }, placeholder = { Text("Filter ${models.size} models") }, singleLine = true, modifier = Modifier.fillMaxWidth(), leadingIcon = { Icon(Icons.Outlined.Search, null) })
+                if (models.size > 8) OutlinedTextField(filter, { filter = it }, placeholder = { FitText("Filter ${models.size} models") }, singleLine = true, modifier = Modifier.fillMaxWidth(), leadingIcon = { Icon(Icons.Outlined.Search, null) })
                 Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainer) {
                     Column(Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState())) {
                         models.filter { it.contains(filter, true) }.take(200).forEach { m ->

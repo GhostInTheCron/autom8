@@ -127,7 +127,7 @@ private fun merge(list: List<Database.RunStat>, name: String): Database.RunStat 
 @Composable private fun Stat(modifier: Modifier, label: String, value: String, icon: ImageVector, tint: Color) {
     Surface(modifier, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.padding(12.dp)) {
-            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = tint, maxLines = 1)
+            FitText(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = tint)
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

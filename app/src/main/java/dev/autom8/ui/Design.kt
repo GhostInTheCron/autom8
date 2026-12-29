@@ -342,11 +342,17 @@ internal fun triggerLabel(s: String) = triggerInfo(s).label
     }
 }
 
+/** True when the screen is narrow for the text size in use (a small phone, or large text switched on in the phone's settings). */
+@Composable internal fun isTight(): Boolean = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f) < 300
+
 /** A single list row inside a grouped card: icon, title, subtitle and an optional trailing slot. */
 @Composable internal fun ListRow(
     title: String, subtitle: String? = null, icon: ImageVector? = null, tint: Color = MaterialTheme.colorScheme.primary,
-    onClick: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null, onLongClick: (() -> Unit)? = null, below: (@Composable () -> Unit)? = null
+    onClick: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null, onLongClick: (() -> Unit)? = null, below: (@Composable () -> Unit)? = null,
+    wideTrailing: Boolean = false
 ) {
+    // A wide trailing piece (a status label) goes under the words when the row is short of room, so the title keeps whole words.
+    val under = wideTrailing && trailing != null && isTight()
     @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
     val press = when {
         onClick != null && onLongClick != null -> Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
@@ -364,8 +370,10 @@ internal fun triggerLabel(s: String) = triggerInfo(s).label
             Text(title, style = MaterialTheme.typography.bodyLarge)
             subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             below?.let { Spacer(Modifier.height(6.dp)); it() }
+            if (under) { Spacer(Modifier.height(6.dp)); trailing?.invoke() }
         }
-        if (trailing != null) { Spacer(Modifier.width(8.dp)); trailing() }
+        if (under) Unit
+        else if (trailing != null) { Spacer(Modifier.width(8.dp)); trailing() }
         else if (onClick != null && !(iconAt == "end" && icon != null)) Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         if (iconAt == "end") icon?.let { Spacer(Modifier.width(12.dp)); IconBadge(it, tint, 36) }
     }
@@ -379,11 +387,43 @@ internal fun triggerLabel(s: String) = triggerInfo(s).label
 }
 @Composable internal fun RowDivider() = HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
+/**
+ * One line of the app's own wording that has to be readable whole (a tab, a button, a figure): it shrinks to fit the
+ * room it is given, down to [min] of its size, and only then ends in an ellipsis. [like]: size it as if it were this
+ * longer text, so a row of labels all come out the same size.
+ */
+@Composable internal fun FitText(text: String, modifier: Modifier = Modifier, style: androidx.compose.ui.text.TextStyle = LocalTextStyle.current, color: Color = Color.Unspecified,
+                                 fontWeight: FontWeight? = null, textAlign: androidx.compose.ui.text.style.TextAlign? = null, min: Float = .62f, like: String? = null) {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val full = style.merge(androidx.compose.ui.text.TextStyle(fontWeight = fontWeight))
+    val base = full.fontSize.takeIf { it.type == androidx.compose.ui.unit.TextUnitType.Sp }?.value ?: 14f
+    // The room is only known when it is measured, so the size settles on the frame after the first one.
+    var room by remember { mutableIntStateOf(Int.MAX_VALUE) }
+    val scale = remember(text, like, room, full) {
+        // Measured again at each smaller size: with the phone's text size turned up, small text is enlarged more than big text.
+        var size = base
+        if (room != Int.MAX_VALUE) for (step in 0 until 6) {
+            val wide = measurer.measure(like ?: text, full.copy(fontSize = androidx.compose.ui.unit.TextUnit(size, androidx.compose.ui.unit.TextUnitType.Sp)), softWrap = false, maxLines = 1).size.width
+            if (wide <= room || size <= base * min) break
+            size = (size * room * .97f / wide).coerceAtLeast(base * min)
+        }
+        size / base
+    }
+    androidx.compose.ui.layout.Layout({
+        Text(text, color = color, style = style, fontSize = androidx.compose.ui.unit.TextUnit(base * scale, androidx.compose.ui.unit.TextUnitType.Sp), fontWeight = fontWeight, textAlign = textAlign,
+            maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    }, modifier) { measurables, constraints ->
+        if (constraints.hasBoundedWidth && constraints.maxWidth != room) room = constraints.maxWidth
+        val placed = measurables.first().measure(constraints)
+        layout(placed.width, placed.height) { placed.place(0, 0) }
+    }
+}
+
 /** A small outlined tag, such as a category or where something works. */
 @Composable internal fun Tag(text: String, icon: ImageVector? = null, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
     Row(Modifier.border(1.dp, color.copy(alpha = .45f), Square).padding(horizontal = 7.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
         icon?.let { Icon(it, null, Modifier.size(13.dp), tint = color); Spacer(Modifier.width(4.dp)) }
-        Text(text, style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1, softWrap = false)
+        FitText(text, style = MaterialTheme.typography.labelMedium, color = color)
     }
 }
 
@@ -540,8 +580,8 @@ internal fun runLabel(state: String) = state.replaceFirstChar { it.uppercase() }
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).navigationBarsPadding(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 secondary?.invoke(this)
                 Spacer(Modifier.weight(1f))
-                OutlinedButton(onClick = onDismiss) { Text(dismissLabel) }
-                if (onPrimary != null) Button(onClick = onPrimary, colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = if (color.luminanceValue() > .5f) Color.Black else Color.White)) { Text(primary) }
+                OutlinedButton(onClick = onDismiss) { Text(dismissLabel, maxLines = 1, softWrap = false) }
+                if (onPrimary != null) Button(onClick = onPrimary, colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = if (color.luminanceValue() > .5f) Color.Black else Color.White)) { FitText(primary) }
             }
         }
     }

@@ -361,7 +361,7 @@ internal object LookIcons {
                         androidx.compose.foundation.layout.Box(Modifier.then(if (on && mark == "pill") Modifier.background(scheme.primary.copy(alpha = .16f), LookState.small) else Modifier).padding(horizontal = 14.dp, vertical = 4.dp)) {
                             androidx.compose.material3.BadgedBox(badge = { badge(i).let { n -> if (n > 0) androidx.compose.material3.Badge { androidx.compose.material3.Text("$n") } } }) { Icon(icon, label, Modifier.size(24.dp).then(if (on) Modifier.lookAnim("tab") else Modifier), tint = tint) }
                         }
-                        if (labels == "always" || (labels == "selected" && on)) androidx.compose.material3.Text(LookState.tab(label), color = tint, maxLines = 1, softWrap = false,
+                        if (labels == "always" || (labels == "selected" && on)) FitText(LookState.tab(label), color = tint, textAlign = androidx.compose.ui.text.style.TextAlign.Center, like = LookState.tab(items.maxBy { it.second.length }.second), modifier = Modifier.padding(horizontal = 2.dp),
                             style = androidx.compose.material3.MaterialTheme.typography.labelSmall.copy(fontSize = androidx.compose.ui.unit.TextUnit(10f, androidx.compose.ui.unit.TextUnitType.Sp), letterSpacing = androidx.compose.ui.unit.TextUnit(0f, androidx.compose.ui.unit.TextUnitType.Sp)), fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
                     }
                     if (on && (mark == "line" || mark == "block")) androidx.compose.foundation.layout.Box(Modifier.align(if (top) androidx.compose.ui.Alignment.BottomCenter else androidx.compose.ui.Alignment.TopCenter).fillMaxWidth(.6f).height(2.dp).background(scheme.primary.copy(alpha = lookPulse())))
@@ -491,10 +491,10 @@ internal fun Modifier.lookEnter(): Modifier = composed {
     }
     androidx.compose.foundation.layout.Box(modifier.lookAnim("title")) {
         if (shift != 0f) {
-            androidx.compose.material3.Text(text, style = style, color = scheme.secondary.copy(alpha = .8f), maxLines = 1, softWrap = false, modifier = Modifier.graphicsLayer { translationX = shift.dp.toPx(); translationY = 1.dp.toPx() })
-            androidx.compose.material3.Text(text, style = style, color = scheme.primary.copy(alpha = .8f), maxLines = 1, softWrap = false, modifier = Modifier.graphicsLayer { translationX = -shift.dp.toPx() })
+            FitText(text, style = style, color = scheme.secondary.copy(alpha = .8f), modifier = Modifier.graphicsLayer { translationX = shift.dp.toPx(); translationY = 1.dp.toPx() })
+            FitText(text, style = style, color = scheme.primary.copy(alpha = .8f), modifier = Modifier.graphicsLayer { translationX = -shift.dp.toPx() })
         }
-        androidx.compose.material3.Text(text, style = style, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.graphicsLayer { translationX = shift.dp.toPx() / 4f })
+        FitText(text, style = style, modifier = Modifier.graphicsLayer { translationX = shift.dp.toPx() / 4f })
     }
 }
 

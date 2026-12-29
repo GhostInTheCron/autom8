@@ -163,7 +163,7 @@ internal sealed interface Overlay {
                                 Box(Modifier.size(width = 52.dp, height = 32.dp).background(if (on) MaterialTheme.colorScheme.primary.copy(alpha = .12f) else Color.Transparent, Square), contentAlignment = Alignment.Center) {
                                     BadgedBox(badge = { if (i == LIBRARY_TAB && dev.autom8.system.Library.inbox.value.isNotEmpty()) Badge { Text("${dev.autom8.system.Library.inbox.value.size}") } }) { Icon(if (on) d.selectedIcon else d.icon, d.label, tint = tint, modifier = Modifier.size(24.dp)) }
                                 }
-                                if (!short && lay?.navLabels != "none") Text(LookState.tab(d.label), color = tint, style = MaterialTheme.typography.labelSmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Default, letterSpacing = androidx.compose.ui.unit.TextUnit.Unspecified, fontSize = 11.sp), fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 3.dp))
+                                if (!short && lay?.navLabels != "none") FitText(LookState.tab(d.label), color = tint, style = MaterialTheme.typography.labelSmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Default, letterSpacing = androidx.compose.ui.unit.TextUnit.Unspecified, fontSize = 11.sp), fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, textAlign = androidx.compose.ui.text.style.TextAlign.Center, like = LookState.tab(destinations.maxBy { it.label.length }.label), modifier = Modifier.padding(top = 3.dp, start = 2.dp, end = 2.dp))
                             }
                         }
                     }
@@ -206,7 +206,7 @@ internal sealed interface Overlay {
                         NavigationBar(containerColor = MaterialTheme.colorScheme.background, tonalElevation = 0.dp) {
                             destinations.forEachIndexed { i, d ->
                                 NavigationBarItem(page == i, { page = i }, icon = { BadgedBox(badge = { if (i == LIBRARY_TAB && dev.autom8.system.Library.inbox.value.isNotEmpty()) Badge { Text("${dev.autom8.system.Library.inbox.value.size}") } }) { Icon(if (page == i) d.selectedIcon else d.icon, d.label) } },
-                                    label = { Text(d.label, style = MaterialTheme.typography.labelSmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Default, letterSpacing = androidx.compose.ui.unit.TextUnit.Unspecified), fontWeight = if (page == i) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, softWrap = false) },
+                                    label = { FitText(d.label, style = MaterialTheme.typography.labelSmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Default, letterSpacing = androidx.compose.ui.unit.TextUnit.Unspecified), fontWeight = if (page == i) FontWeight.SemiBold else FontWeight.Normal, textAlign = androidx.compose.ui.text.style.TextAlign.Center, like = destinations.maxBy { it.label.length }.label) },
                                     colors = NavigationBarItemDefaults.colors(indicatorColor = Color.Transparent, selectedIconColor = MaterialTheme.colorScheme.primary, selectedTextColor = MaterialTheme.colorScheme.primary, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant))
                             }
                         } }

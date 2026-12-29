@@ -245,7 +245,7 @@ object Overlay {
                     @JavascriptInterface fun config(): String = config.toString()
                     @JavascriptInterface fun sensors(on: Boolean) { main.post { shown[id]?.let { sensors(host, it, on) } } }
                 }
-                view = Renderer.webView(host, null, null).apply { addJavascriptInterface(bridge, "Autom8Overlay") }
+                view = Renderer.webView(host, null, null, network = owner?.let { o -> "network" in db.automation(o)?.grants.orEmpty() } == true).apply { addJavascriptInterface(bridge, "Autom8Overlay") }
                 if (touch) view.setOnTouchListener { _, e -> if (e.actionMasked == android.view.MotionEvent.ACTION_OUTSIDE) runCatching { send(id, mapOf("outside" to true)) }; false }
                 val flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or (if (touch) 0 else WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)

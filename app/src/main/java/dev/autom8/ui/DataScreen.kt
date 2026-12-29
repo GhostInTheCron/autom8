@@ -82,7 +82,7 @@ private class Stored(val shared: List<DataValue>, val owned: List<Pair<dev.autom
         LookState.parts("data").forEach { part -> when (part) { "search" ->
         item("top") {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (total > 6) OutlinedTextField(query, { query = it }, modifier = Modifier.weight(1f).padding(end = 10.dp), singleLine = true, placeholder = { Text("Search values") }, leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                if (total > 6) OutlinedTextField(query, { query = it }, modifier = Modifier.weight(1f).padding(end = 10.dp), singleLine = true, placeholder = { FitText("Search values") }, leadingIcon = { Icon(Icons.Outlined.Search, null) },
                     trailingIcon = if (query.isNotEmpty()) ({ IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, "Clear search") } }) else null)
                 else Spacer(Modifier.weight(1f))
             }
@@ -92,7 +92,7 @@ private class Stored(val shared: List<DataValue>, val owned: List<Pair<dev.autom
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 pinnedNow.take(4).forEach { p -> Surface(Modifier.weight(1f).combinedClickable(onClick = {}, onLongClick = { pin(p.pin.scope, p.pin.key) }), shape = Rounded, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                     Column(Modifier.padding(12.dp)) {
-                        Text(p.value, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        FitText(p.value, style = MaterialTheme.typography.titleLarge)
                         Text(p.label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     } } }
             }

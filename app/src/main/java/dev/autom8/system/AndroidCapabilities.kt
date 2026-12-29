@@ -291,8 +291,8 @@ class AndroidCapabilities(private val context: Context,private val db: Database,
         "render.draw","render.scene","render.html"->{
             val png=when(name) {
                 "render.draw"->Renderer.draw(context,args)
-                "render.scene"->Renderer.scene(context,args)
-                else->Renderer.html(context,args["html"]?.toString() ?: error("render.html needs html"),((args["width"] as? Number)?.toInt() ?: 1080),((args["height"] as? Number)?.toInt() ?: 0),(args["scale"] as? Number)?.toDouble() ?: 1.0)
+                "render.scene"->Renderer.scene(context,args,network="network" in automation.grants)
+                else->Renderer.html(context,args["html"]?.toString() ?: error("render.html needs html"),((args["width"] as? Number)?.toInt() ?: 1080),((args["height"] as? Number)?.toInt() ?: 0),(args["scale"] as? Number)?.toDouble() ?: 1.0,network="network" in automation.grants)
             }
             val store=context.autom8.assets
             val named=(args["name"] as? String)?.takeIf {it.isNotBlank()}
@@ -302,7 +302,7 @@ class AndroidCapabilities(private val context: Context,private val db: Database,
         }
         "render.show"->{
             val image=args["image"]?.let {v->context.autom8.assets.resolve(registry,v).also {require(it.kind=="image") {"${it.name} is not an image"}}.let {context.autom8.assets.bytes(it)}}
-            val c=RenderActivity.Content(args["title"] as? String,image,args["scene"] as? Map<*,*>,args["html"] as? String,args["markdown"] as? String)
+            val c=RenderActivity.Content(args["title"] as? String,image,args["scene"] as? Map<*,*>,args["html"] as? String,args["markdown"] as? String,network="network" in automation.grants)
             require(image!=null || c.scene!=null || c.html!=null || c.markdown!=null) {"Give render.show an image, scene, html or markdown"}
             RenderActivity.show(context,c,((args["wait"] as? Number)?.toInt() ?: 0).coerceIn(0,3600)) {check(dev.autom8.runtime.RuntimeControl.active[automation.id]?.get()!=true) {"Execution cancelled"}}
             mapOf("shown" to true)

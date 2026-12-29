@@ -158,6 +158,7 @@ class LuaEngine(private val context: Context,private val db: Database,private va
                                 }
                                 "automations.run" -> {
                                     val target=db.automation(symbol(args["automation"])) ?: error("That automation no longer exists")
+                                    require(target.enabled || target.id==a.id) {"${target.name} is switched off, so it wasn't run"}
                                     val depth=RunContext.depth.get();require(depth<5) {"Automations can call each other at most 5 deep (is something calling itself?)"}
                                     val child=java.util.UUID.randomUUID().toString()
                                     val ev=mapOf("type" to mapOf("__symbol" to "events.types.Manual"),"time" to System.currentTimeMillis(),"input" to args["input"],"caller" to a.name,"fromAssistant" to (event["fromAssistant"]==true))
@@ -184,10 +185,11 @@ class LuaEngine(private val context: Context,private val db: Database,private va
                                         } else if(args["stopOnError"]==false && !stopped) mapOf("ok" to false,"error" to msg,"run" to child) else error(if(stopped)"Execution cancelled" else "${target.name} failed: $msg")
                                     } finally {RunContext.depth.set(depth);if(prior==null)RuntimeControl.active.remove(target.id,stop)}
                                 }
-                                "automations.start" -> {val target=db.automation(symbol(args["automation"])) ?: error("That automation no longer exists");dev.autom8.runtime.Scheduler.enqueue(context,target,"manual",mapOf("input" to args["input"],"caller" to a.name));mapOf("started" to true)}
+                                "automations.start" -> {val target=db.automation(symbol(args["automation"])) ?: error("That automation no longer exists");require(target.enabled || target.id==a.id) {"${target.name} is switched off, so it wasn't started"};dev.autom8.runtime.Scheduler.enqueue(context,target,"manual",mapOf("input" to args["input"],"caller" to a.name));mapOf("started" to true)}
                                 "automations.self" -> registry.symbols().firstOrNull {it.canonical==a.id && it.path.startsWith("automations.")}?.let {mapOf("__symbol" to it.path)} ?: error("This automation has no reference yet; save it first")
                                 "automations.later" -> {
                                     val target=args["automation"]?.let {db.automation(symbol(it)) ?: error("That automation no longer exists")} ?: a
+                                    require(target.id==a.id || "runAutomations" in tryGrants) {"Permission required: runAutomations. Open this automation's access settings."}
                                     val now=System.currentTimeMillis()
                                     val at=(args["at"] as? Number)?.toLong() ?: (args["minutes"] as? Number)?.let {now+(it.toDouble()*60_000).toLong()} ?: error("Say when: at (ms since 1970) or minutes")
                                     require(at-now<=8*86_400_000L) {"At most 8 days ahead"}

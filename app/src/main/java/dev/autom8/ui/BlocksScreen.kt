@@ -80,7 +80,7 @@ internal val LocalBlockActions = staticCompositionLocalOf<BlockActions> { error(
             // Centred column so the canvas stays readable in landscape and on tablets.
             Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp, 8.dp, 16.dp, 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Column(Modifier.widthIn(max = 760.dp).fillMaxWidth()) {
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    FlowRow(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AssistChip(onClick = { variables = true }, label = { Text("Variables · ${ctx.variables.size}") }, leadingIcon = { Icon(Icons.Outlined.DataObject, null, Modifier.size(18.dp), tint = Accent.Variable) })
                         if (blocks.size > 3) AssistChip(onClick = { outline = true }, label = { Text("Outline") }, leadingIcon = { Icon(Icons.Outlined.Toc, null, Modifier.size(18.dp)) })
                         FilterChip(compact, { compact = !compact; app.db.set("settings", "blocksCompact", compact) }, label = { Text("Compact") }, leadingIcon = { Icon(Icons.Outlined.DensitySmall, null, Modifier.size(18.dp)) })
@@ -376,7 +376,7 @@ private val starters = listOf(
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), dragHandle = if (short) null else ({ BottomSheetDefaults.DragHandle() })) {
         Column(Modifier.padding(horizontal = 16.dp).padding(top = if (short) 8.dp else 0.dp)) {
             if (!short) Text("Add a step", style = MaterialTheme.typography.titleLarge)
-            OutlinedTextField(search, { search = it }, placeholder = { Text(if (short) "Add a step: search blocks" else "Search blocks") }, leadingIcon = { Icon(Icons.Outlined.Search, null) }, singleLine = true, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().padding(vertical = if (short) 4.dp else 10.dp))
+            OutlinedTextField(search, { search = it }, placeholder = { FitText(if (short) "Add a step: search blocks" else "Search blocks") }, leadingIcon = { Icon(Icons.Outlined.Search, null) }, singleLine = true, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().padding(vertical = if (short) 4.dp else 10.dp))
         }
         LazyColumn(Modifier.fillMaxWidth().imePadding(), contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val q = search.trim()

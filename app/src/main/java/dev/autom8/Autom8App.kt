@@ -34,6 +34,7 @@ class Autom8App: Application(), androidx.appfunctions.service.AppFunctionConfigu
         else if (Edition.play) dev.autom8.billing.Store.refresh(this) { owned -> if (!owned && dev.autom8.billing.Store.reached) Thread {
             dev.autom8.billing.Plan.over(this, db).forEach { runCatching { dev.autom8.data.UserAddons.setOn(this, it, false) { a -> a.grants } } } }.start() }
         secrets=Secrets(this);integrations=IntegrationStore(this);assets=AssetStore(this,db);db.recover(runCatching { dev.autom8.runtime.Crashes.onStart(this) }.getOrElse { "Autom8 was closed before it finished." })
+        dev.autom8.safety.AccessUpgrade.run(this)
         Scheduler.restore(this)
         dev.autom8.agent.RunActivity.refreshDynamic(this)
         // Questions from a run that didn't survive (the app was closed) can't be answered any more.

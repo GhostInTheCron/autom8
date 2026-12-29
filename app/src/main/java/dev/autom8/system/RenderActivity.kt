@@ -33,7 +33,7 @@ import java.util.concurrent.TimeUnit
 
 /** render.show: an image, a live 3D scene, HTML or Markdown, full screen over whatever is open. */
 class RenderActivity : ComponentActivity() {
-    data class Content(val title: String?, val imagePng: ByteArray? = null, val scene: Map<*, *>? = null, val html: String? = null, val markdown: String? = null) {
+    data class Content(val title: String?, val imagePng: ByteArray? = null, val scene: Map<*, *>? = null, val html: String? = null, val markdown: String? = null, val network: Boolean = false) {
         val closed = CountDownLatch(1)
     }
     companion object {
@@ -63,8 +63,8 @@ class RenderActivity : ComponentActivity() {
                     Box(Modifier.fillMaxSize()) {
                         when {
                             c.imagePng != null -> ZoomableImage(c.imagePng)
-                            c.scene != null -> Web(dark, page = null, scene = c.scene)
-                            else -> Web(dark, page = c.html ?: Renderer.page(Renderer.markdown(c.markdown.orEmpty()), dark), scene = null)
+                            c.scene != null -> Web(dark, page = null, scene = c.scene, network = c.network)
+                            else -> Web(dark, page = c.html ?: Renderer.page(Renderer.markdown(c.markdown.orEmpty()), dark), scene = null, network = c.network)
                         }
                         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(c.title.orEmpty(), Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -84,7 +84,7 @@ class RenderActivity : ComponentActivity() {
         }.graphicsLayer(scaleX = scale, scaleY = scale, translationX = dx, translationY = dy))
     }
 
-    @Composable private fun Web(dark: Boolean, page: String?, scene: Map<*, *>?) {
+    @Composable private fun Web(dark: Boolean, page: String?, scene: Map<*, *>?, network: Boolean) {
         val json = remember { scene?.let { Json.encode(it + mapOf("background" to (it["background"] ?: if (dark) "#121418" else "#f3f4f7"))) } }
         AndroidView({ ctx ->
             Renderer.webView(ctx, page, object {
@@ -92,7 +92,7 @@ class RenderActivity : ComponentActivity() {
                 @JavascriptInterface fun done(dataUrl: String) {}
                 @JavascriptInterface fun fail(message: String) { android.util.Log.w("Autom8Render", message) }
                 @JavascriptInterface fun ready() {}
-            }).apply { loadUrl(if (scene != null) "${Renderer.ORIGIN}/render/scene.html?mode=live" else "${Renderer.ORIGIN}/page.html") }
+            }, network).apply { loadUrl(if (scene != null) "${Renderer.ORIGIN}/render/scene.html?mode=live" else "${Renderer.ORIGIN}/page.html") }
         }, Modifier.fillMaxSize().systemBarsPadding().padding(top = 56.dp), onRelease = { it.destroy() })
     }
 

@@ -137,7 +137,7 @@ object Renderer {
     // ------------------------------------------------------------ Web content (3D scenes and HTML)
 
     /** Serves /render/… from app assets, /asset/… from the person's assets and /page.html from [page]. */
-    open class Pages(private val context: Context, private val page: String?) : WebViewClient() {
+    open class Pages(private val context: Context, private val page: String?, private val network: Boolean = false) : WebViewClient() {
         /**
          * The page never leaves autom8.local: the bridge Autom8 adds is for its own page, and a website it navigated to would get
          * it too. A link the person taps opens in their browser instead; anything else is just not followed.
@@ -151,8 +151,10 @@ object Renderer {
         }
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
             val url = request.url
-            if (url.host != "autom8.local") return null
+            // Anything else is the internet: only for a page whose automation or add-on was given Internet access.
+            if (url.host != "autom8.local") return if (network || url.scheme !in setOf("http", "https", "ws", "wss")) null else WebResourceResponse("text/plain", "utf-8", 403, "Needs Internet access", emptyMap(), "".byteInputStream())
             val path = url.path.orEmpty()
+            val FRAMES = if (network) FRAMES else OFFLINE
             return runCatching {
                 when {
                     path == "/page.html" -> WebResourceResponse("text/html", "utf-8", (page ?: "").byteInputStream()).apply { responseHeaders = FRAMES }
@@ -173,17 +175,19 @@ object Renderer {
         }
         // Frames only from Autom8's own pages: Android gives the bridge to every frame, including another site's.
         private val FRAMES = mapOf("Content-Security-Policy" to "frame-src 'self'; child-src 'self'; object-src 'none'; base-uri 'self'")
+        // Without Internet access the page loads only what Autom8 hands it: this also covers what never passes through here (web sockets, prefetching).
+        private val OFFLINE = mapOf("Content-Security-Policy" to "default-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' data: blob:; frame-src 'self'; child-src 'self' blob:; object-src 'none'; base-uri 'self'")
         private fun mime(n: String) = when (n.substringAfterLast('.')) { "js" -> "text/javascript"; "html" -> "text/html"; "json" -> "application/json"; "css" -> "text/css"; else -> "application/octet-stream" }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    fun webView(context: Context, page: String?, bridge: Any?): WebView = WebView(context).apply {
+    fun webView(context: Context, page: String?, bridge: Any?, network: Boolean = false): WebView = WebView(context).apply {
         settings.javaScriptEnabled = true
         settings.allowFileAccess = false; settings.allowContentAccess = false
         settings.mediaPlaybackRequiresUserGesture = false
         settings.domStorageEnabled = true
         setBackgroundColor(Color.TRANSPARENT)
-        webViewClient = Pages(context, page)
+        webViewClient = Pages(context, page, network)
         bridge?.let { addJavascriptInterface(it, "Autom8") }
         webChromeClient = object : WebChromeClient() {
             override fun onConsoleMessage(m: ConsoleMessage): Boolean { android.util.Log.i("Autom8Render", "${m.messageLevel()}: ${m.message()} (${m.sourceId()}:${m.lineNumber()})"); return true }
@@ -191,7 +195,7 @@ object Renderer {
     }
 
     /** Renders a 3D scene table to a PNG (offscreen). */
-    fun scene(context: Context, spec: Map<*, *>, timeoutMs: Long = 30_000): ByteArray {
+    fun scene(context: Context, spec: Map<*, *>, timeoutMs: Long = 30_000, network: Boolean = false): ByteArray {
         val w = num(spec, "width", 1080.0).toInt().coerceIn(16, 4096); val h = num(spec, "height", 1080.0).toInt().coerceIn(16, 4096)
         val json = Json.encode(spec + mapOf("width" to w, "height" to h))
         val done = CountDownLatch(1); var png: ByteArray? = null; var failure: String? = null
@@ -203,7 +207,7 @@ object Renderer {
             @JavascriptInterface fun ready() {}
         }
         main.post {
-            web = webView(context, null, bridge).apply {
+            web = webView(context, null, bridge, network).apply {
                 measure(android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(h, android.view.View.MeasureSpec.EXACTLY))
                 layout(0, 0, w, h)
                 loadUrl("$ORIGIN/render/scene.html?mode=capture")
@@ -220,19 +224,19 @@ object Renderer {
      * Renders HTML to a PNG on a private virtual display that only Autom8 sees, so the page is drawn by the GPU exactly as on
      * screen (CSS, canvas, WebGL…). [height] 0 = the page's full height.
      */
-    fun html(context: Context, html: String, width: Int, height: Int, scale: Double = 1.0, timeoutMs: Long = 20_000): ByteArray {
+    fun html(context: Context, html: String, width: Int, height: Int, scale: Double = 1.0, timeoutMs: Long = 20_000, network: Boolean = false): ByteArray {
         val k = scale.coerceIn(0.5, 4.0)
         val w = (width * k).toInt().coerceIn(16, 4096)
         dpi = (160 * k).toInt()
-        val h = if (height > 0) (height * k).toInt().coerceIn(16, 8192) else measureHeight(context, html, w, timeoutMs)
-        return capture(context, html, w, h, timeoutMs)
+        val h = if (height > 0) (height * k).toInt().coerceIn(16, 8192) else measureHeight(context, html, w, timeoutMs, network)
+        return capture(context, html, w, h, timeoutMs, network)
     }
     /** Density of the render display: 160 dpi means 1 CSS pixel = 1 image pixel (scale 2 = sharper, twice the size). */
     @Volatile private var dpi = 160
 
-    private fun measureHeight(context: Context, html: String, w: Int, timeoutMs: Long): Int {
+    private fun measureHeight(context: Context, html: String, w: Int, timeoutMs: Long, network: Boolean): Int {
         var result = 1000
-        withPage(context, html, w, 16, timeoutMs) { web, done ->
+        withPage(context, html, w, 16, timeoutMs, network) { web, done ->
             web.evaluateJavascript("Math.ceil(Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0) * window.devicePixelRatio / window.devicePixelRatio)") { v ->
                 result = (v.toDoubleOrNull() ?: 1000.0).let { css -> (css * web.resources.displayMetrics.density).toInt() }.coerceIn(16, 8192); done()
             }
@@ -240,16 +244,16 @@ object Renderer {
         return result
     }
 
-    private fun capture(context: Context, html: String, w: Int, h: Int, timeoutMs: Long): ByteArray {
+    private fun capture(context: Context, html: String, w: Int, h: Int, timeoutMs: Long, network: Boolean): ByteArray {
         var png: ByteArray? = null
-        withPage(context, html, w, h, timeoutMs) { _, done -> main.postDelayed({ png = latestFrame?.let { b -> ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray() }; done() }, 350) }
+        withPage(context, html, w, h, timeoutMs, network) { _, done -> main.postDelayed({ png = latestFrame?.let { b -> ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray() }; done() }, 350) }
         return png ?: error("HTML rendering produced no image")
     }
 
     @Volatile private var latestFrame: Bitmap? = null
 
     /** Shows [html] on a private virtual display ([w]x[h]) and calls [onLoaded] once it has loaded and drawn. */
-    private fun withPage(context: Context, html: String, w: Int, h: Int, timeoutMs: Long, onLoaded: (WebView, () -> Unit) -> Unit) {
+    private fun withPage(context: Context, html: String, w: Int, h: Int, timeoutMs: Long, network: Boolean, onLoaded: (WebView, () -> Unit) -> Unit) {
         val finished = CountDownLatch(1)
         val thread = android.os.HandlerThread("render-frames").apply { start() }
         val reader = android.media.ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 2)
@@ -267,8 +271,8 @@ object Renderer {
         main.post {
             try {
                 presentation = android.app.Presentation(context, vd.display).apply {
-                    val web = webView(this.context, html, null)
-                    web.webViewClient = object : Pages(context, html) {
+                    val web = webView(this.context, html, null, network)
+                    web.webViewClient = object : Pages(context, html, network) {
                         override fun onPageFinished(view: WebView, url: String) { main.postDelayed({ onLoaded(view) { finished.countDown() } }, 300) }
                     }
                     setContentView(web, android.view.ViewGroup.LayoutParams(w, h))

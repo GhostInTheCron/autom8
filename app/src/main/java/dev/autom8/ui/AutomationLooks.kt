@@ -55,7 +55,7 @@ internal object AutomationLooks {
     val shownIcon = icon?.let { AutomationLooks.Icons[it] } ?: triggerInfo(a.trigger).icon
     val shownColor = color ?: Accent.Trigger
     AppDialog(onDismissRequest = onDismiss, title = {
-        Row(verticalAlignment = Alignment.CenterVertically) { IconBadge(shownIcon, shownColor); Spacer(Modifier.width(12.dp)); Text(a.name, maxLines = 1) }
+        Row(verticalAlignment = Alignment.CenterVertically) { IconBadge(shownIcon, shownColor); Spacer(Modifier.width(12.dp)); Text(a.name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
     }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("Colour", style = MaterialTheme.typography.labelLarge)

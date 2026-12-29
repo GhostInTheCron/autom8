@@ -598,5 +598,6 @@ internal val AccessNames = mapOf(
     "messagesRead" to "Read approved conversations", "messagesSend" to "Send to approved conversations", "memory" to "Conversation memory", "ai" to "Run AI models",
     "speech" to "Speech", "network" to "Internet", "notifications" to "Post notifications", "launch" to "Open apps and links", "secrets" to "Read secrets",
     "notificationEvents" to "Notification contents", "sharedData" to "Shared data", "deviceControl" to "Sound, vibration and flashlight", "android" to "Other apps and Android", "devices" to "Bluetooth, USB and NFC devices", "settings" to "System settings",
-    "uiControl" to "Screen control (accessibility)", "shizuku" to "Shizuku", "media" to "Play sounds", "calendar" to "Calendar", "health" to "Health data", "contacts" to "Contacts", "phoneCalls" to "Make and answer phone calls", "microphone" to "Microphone", "automations" to "Create and change automations", "gestures" to "Record gestures and choose where they're drawn"
+    "uiControl" to "Screen control (accessibility)", "shizuku" to "Shizuku", "media" to "Play sounds", "calendar" to "Calendar", "health" to "Health data", "contacts" to "Contacts", "phoneCalls" to "Make and answer phone calls", "microphone" to "Microphone", "automations" to "Create and change automations", "gestures" to "Record gestures and choose where they're drawn",
+    "clipboard" to "Clipboard", "runAutomations" to "Run other automations", "files" to "Files kept in Autom8", "personal" to "Places, screen time and installed apps"
 )

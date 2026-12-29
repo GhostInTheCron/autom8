@@ -72,7 +72,7 @@ internal val SettingsKeywords = mapOf(
             // The parts of the page in the order the theme in use puts them. Typing in the search leaves only what it finds.
             val inUse by produceState<Set<String>?>(null, tick / 20) { value = withContext(Dispatchers.IO) { extrasInUse(app) } }
             LookState.parts("settings").forEach { part -> if (part == "search") {
-            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(top = 4.dp), placeholder = { Text("Search settings") }, singleLine = true, leadingIcon = { Icon(Icons.Outlined.Search, null) },
+            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(top = 4.dp), placeholder = { FitText("Search settings") }, singleLine = true, leadingIcon = { Icon(Icons.Outlined.Search, null) },
                 trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, "Clear") } }, shape = Rounded)
             if (query.isNotBlank()) {
                 val words = query.trim().lowercase().split(Regex("\\s+"))
@@ -233,7 +233,7 @@ private fun permissionList(app: Autom8App): List<Permission> {
             val a11yConnected = ScreenAdapter.current != null
             val a11yListed = ScreenAdapter.enabledInSettings(app)
             ListRow("Accessibility (UI control)", when { a11yConnected -> "Connected: automations can tap and read the screen"; a11yListed -> "Switched on but blocked: tap to fix"; else -> "Tap, read screen text and navigate; also the gesture handle and focus mode" },
-                Icons.Outlined.Accessibility, if (a11yConnected) runColor("succeeded") else Accent.Device, onClick = { if (a11yConnected) a11yOff = true else gate("screen") { a11yGuide = true } }, trailing = {
+                Icons.Outlined.Accessibility, if (a11yConnected) runColor("succeeded") else Accent.Device, onClick = { if (a11yConnected) a11yOff = true else gate("screen") { a11yGuide = true } }, wideTrailing = true, trailing = {
                     if (a11yConnected) StatusPill("Allowed", runColor("succeeded")) else Text(if (a11yListed) "Fix" else "Set up", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 })
         }
@@ -278,7 +278,7 @@ private fun permissionList(app: Autom8App): List<Permission> {
         "engine" -> Icons.Outlined.Memory; else -> Icons.Outlined.History }
     val bad = !ch.ok && ch.serious
     ListRow(ch.title, ch.detail, icon, when { ch.ok -> runColor("succeeded"); bad -> MaterialTheme.colorScheme.error; else -> Accent.Trigger },
-        onClick = if (ch.ok && ch.id != "closures" || !ch.ok && ch.fix != null) ({ fix() }) else null, trailing = {
+        onClick = if (ch.ok && ch.id != "closures" || !ch.ok && ch.fix != null) ({ fix() }) else null, wideTrailing = true, trailing = {
             if (ch.ok) StatusPill(good, runColor("succeeded"))
             else if (ch.fix != null) Text(ch.fix, style = MaterialTheme.typography.labelLarge, color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
         })
@@ -311,7 +311,7 @@ private fun permissionList(app: Autom8App): List<Permission> {
 }
 
 @Composable private fun PermissionRow(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, allowed: Boolean, onClick: () -> Unit) {
-    ListRow(title, subtitle, icon, if (allowed) runColor("succeeded") else Accent.Device, onClick = onClick, trailing = {
+    ListRow(title, subtitle, icon, if (allowed) runColor("succeeded") else Accent.Device, onClick = onClick, wideTrailing = true, trailing = {
         if (allowed) StatusPill("Allowed", runColor("succeeded")) else Text("Set up", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
     })
 }

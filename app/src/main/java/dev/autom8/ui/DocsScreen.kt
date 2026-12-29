@@ -42,7 +42,7 @@ import kotlinx.coroutines.*
                 title = { Text(topic?.let { id -> DocTopics.first { it.id == id }.title } ?: "Docs") },
                 navigationIcon = { IconButton(onClick = { if (topic != null) topic = null else onBack() }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") } })
             if (topic == null) {
-                OutlinedTextField(search, { search = it }, placeholder = { Text(if (tab == 0) "Search guides" else "Search functions and values") }, leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                OutlinedTextField(search, { search = it }, placeholder = { FitText(if (tab == 0) "Search guides" else "Search functions and values") }, leadingIcon = { Icon(Icons.Outlined.Search, null) },
                     trailingIcon = { if (search.isNotEmpty()) IconButton(onClick = { search = "" }) { Icon(Icons.Outlined.Close, "Clear search") } },
                     singleLine = true, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
                 SubTabs(listOf("Guides", "API reference"), tab) { tab = it }

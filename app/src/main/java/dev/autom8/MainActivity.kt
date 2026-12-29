@@ -8,7 +8,9 @@ import dev.autom8.ui.Autom8UI
 
 class MainActivity: ComponentActivity() {
     /** An automation or add-on file opened with Autom8 from another app (see the VIEW filter in the manifest). */
-    private fun file(intent: android.content.Intent?) {intent?.getStringExtra("settings")?.let {settingsPage.value=it};if(intent?.getStringExtra("tab")=="data")tab.value=dev.autom8.ui.DATA_TAB;if(intent?.action==android.content.Intent.ACTION_VIEW)intent.data?.let {if(it.scheme=="content" || it.scheme=="file")opened.value=it else if(it.scheme=="autom8" && it.host=="library")dev.autom8.system.Library.link(this,it)}}
+    private fun file(intent: android.content.Intent?) {intent?.getStringExtra("settings")?.let {settingsPage.value=it};if(intent?.getStringExtra("tab")=="data")tab.value=dev.autom8.ui.DATA_TAB;if(intent?.action==android.content.Intent.ACTION_VIEW)intent.data?.let {if(it.scheme=="content" || it.scheme=="file" && outside(it))opened.value=it else if(it.scheme=="autom8" && it.host=="library")dev.autom8.system.Library.link(this,it)}}
+    /** A file path from another app is opened only when it is outside Autom8's own storage: nothing can point the import at the app's private files. */
+    private fun outside(uri: android.net.Uri): Boolean {val path=runCatching {java.io.File(uri.path.orEmpty()).canonicalPath}.getOrNull()?:return false;val own=listOfNotNull(applicationInfo.dataDir,applicationInfo.deviceProtectedDataDir,cacheDir.parentFile?.canonicalPath,externalCacheDir?.parentFile?.canonicalPath);return !path.startsWith("/data/") && own.none {path.startsWith(it)}}
     companion object {val opened=androidx.compose.runtime.mutableStateOf<android.net.Uri?>(null)
         /** A tab to show, asked for from outside (the values widget asks for Data). */
         val tab=androidx.compose.runtime.mutableStateOf<Int?>(null)

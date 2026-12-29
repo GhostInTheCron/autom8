@@ -7,6 +7,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -85,35 +88,79 @@ internal class BuiltInRow(val id: String, val title: String, val subtitle: Strin
     val rows: List<Any> = remember(addons, builtIn, tucked) {
         (builtIn + addons.filter { it.id !in tucked }).sortedWith(compareBy<Any>({ when (it) { is BuiltInRow -> if (it.on == null) 0 else if (it.on) 1 else 2; is UserAddon -> if (it.on) 1 else 2; else -> 3 } },
             { ((it as? BuiltInRow)?.title ?: (it as? UserAddon)?.name).orEmpty().lowercase() })) }
-    if (rows.isEmpty()) Text("None yet. An add-on is a feature of its own: switch it on and it works, with its own settings and nothing to wire up. Import one from a file, or tap an add-on file you downloaded.",
-        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 10.dp))
-    else {
+    // Groups: a name per add-on. With no groups made, the page is the one list it always was.
+    var groups by remember(tick, addonChanges.intValue) { mutableStateOf(UserAddons.groups(app.db)) }
+    var collapsed by remember { mutableStateOf((app.db.get("settings", "addons.collapsedGroups") as? List<*>).orEmpty().map { it.toString() }.toSet()) }
+    var held by remember { mutableStateOf<Any?>(null) }
+    var moving by remember { mutableStateOf<Any?>(null) }
+    var renaming by remember { mutableStateOf<String?>(null) }
+    fun idOf(row: Any) = (row as? BuiltInRow)?.id ?: (row as UserAddon).id
+    fun nameOf(row: Any) = (row as? BuiltInRow)?.title ?: (row as UserAddon).name
+    fun isOn(row: Any) = (row as? BuiltInRow)?.on ?: (row as UserAddon).on
+    @Composable fun Rows(list: List<Any>) {
         RowGroup(Modifier.padding(bottom = 6.dp)) {
-            rows.forEachIndexed { i, row ->
+            list.forEachIndexed { i, row ->
                 if (i > 0) RowDivider()
-                when (row) {
-                    is BuiltInRow -> {
-                        ListRow(row.title, row.subtitle.take(90), row.icon, if (row.on != false) row.tint else MaterialTheme.colorScheme.onSurfaceVariant, onClick = row.onClick,
-                            trailing = if (row.on != null && row.onSwitch != null) ({ Switch(row.on, row.onSwitch) }) else null, onLongClick = row.onRemove?.let { { removing = row } })
-                        row.below?.invoke()
-                    }
-                    is UserAddon -> {
-                        val kids = under[row.id].orEmpty(); val shown = row.id in unfolded
-                        AddonRow(app, row, onOpen = { open = row.id }, onSwitch = { switch(row, it) }, onRemove = { removing = row }, folded = if (kids.isEmpty()) null else kids.size to shown,
-                            onFold = { unfolded = if (shown) unfolded - row.id else unfolded + row.id })
-                        if (shown) kids.forEach { k ->
-                            RowDivider()
-                            Row(Modifier.height(IntrinsicSize.Min)) {
-                                Spacer(Modifier.width(34.dp))
-                                Box(Modifier.width(2.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
-                                Box(Modifier.weight(1f)) { AddonRow(app, k, onOpen = { open = k.id }, onSwitch = { switch(k, it) }, onRemove = { removing = k }) }
+                Box {
+                    Column {
+                        when (row) {
+                            is BuiltInRow -> {
+                                ListRow(row.title, row.subtitle.take(90), row.icon, if (row.on != false) row.tint else MaterialTheme.colorScheme.onSurfaceVariant, onClick = row.onClick,
+                                    trailing = if (row.on != null && row.onSwitch != null) ({ Switch(row.on, row.onSwitch) }) else null, onLongClick = { held = row })
+                                row.below?.invoke()
+                            }
+                            is UserAddon -> {
+                                val kids = under[row.id].orEmpty(); val shown = row.id in unfolded
+                                AddonRow(app, row, onOpen = { open = row.id }, onSwitch = { switch(row, it) }, onRemove = { held = row }, folded = if (kids.isEmpty()) null else kids.size to shown,
+                                    onFold = { unfolded = if (shown) unfolded - row.id else unfolded + row.id })
+                                if (shown) kids.forEach { k ->
+                                    RowDivider()
+                                    Row(Modifier.height(IntrinsicSize.Min)) {
+                                        Spacer(Modifier.width(34.dp))
+                                        Box(Modifier.width(2.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
+                                        Box(Modifier.weight(1f)) { AddonRow(app, k, onOpen = { open = k.id }, onSwitch = { switch(k, it) }, onRemove = { removing = k }) }
+                                    }
+                                }
                             }
                         }
                     }
+                    val inGroup = groups[idOf(row)]
+                    ActionMenu(held === row, { held = null }, listOfNotNull(
+                        MenuAction(if (inGroup == null) "Add to group…" else "Move to group…", Icons.Outlined.DriveFileMove) { moving = row },
+                        if (row is BuiltInRow && row.onRemove == null) null else MenuAction("Remove", Icons.Outlined.Delete, destructive = true) { removing = row },
+                    ), title = nameOf(row))
                 }
             }
         }
-        Text("Hold an add-on to remove it.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, bottom = 10.dp))
+    }
+    if (rows.isEmpty()) Text("None yet. An add-on is a feature of its own: switch it on and it works, with its own settings and nothing to wire up. Import one from a file, or tap an add-on file you downloaded.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 10.dp))
+    else {
+        val sections = rows.groupBy { groups[idOf(it)].orEmpty() }.toSortedMap(compareBy<String> { it.isEmpty() }.thenBy { it.lowercase() })
+        if (sections.keys.all { it.isEmpty() }) Rows(rows)
+        else sections.forEach { (group, members) ->
+            AddonGroupHeader(group.ifEmpty { "Other" }, members.count { isOn(it) == true }, members.size, group in collapsed,
+                onToggle = { collapsed = if (group in collapsed) collapsed - group else collapsed + group; app.db.set("settings", "addons.collapsedGroups", collapsed.toList()) },
+                onAllOff = { members.forEach { m -> when (m) { is UserAddon -> if (m.on) switch(m, false); is BuiltInRow -> if (m.on == true) m.onSwitch?.invoke(false) } } },
+                onRename = if (group.isEmpty()) null else ({ renaming = group }))
+            if (group !in collapsed) Rows(members)
+        }
+        Text("Hold an add-on to put it in a group or remove it.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, bottom = 10.dp))
+    }
+    moving?.let { row ->
+        GroupPicker(groups.values.distinct().sortedBy { it.lowercase() }, groups[idOf(row)].orEmpty(), onDismiss = { moving = null },
+            about = "Groups keep related add-ons together, so you can fold them away and turn a whole group off at once.", example = "e.g. Phone, Watch, Media") { g ->
+            UserAddons.setGroup(app.db, idOf(row), g); groups = UserAddons.groups(app.db); moving = null }
+    }
+    renaming?.let { g ->
+        var text by remember(g) { mutableStateOf(g) }
+        AppDialog(onDismissRequest = { renaming = null }, icon = { Icon(Icons.Outlined.Folder, null) }, title = { Text("Rename group") },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedTextField(text, { text = it.take(60) }, singleLine = true, label = { Text("Group name") }); Text("Leave it empty to ungroup these add-ons.", style = MaterialTheme.typography.bodySmall) } },
+            confirmButton = { TextButton(onClick = {
+                UserAddons.renameGroup(app.db, g, text); groups = UserAddons.groups(app.db)
+                if (g in collapsed) { collapsed = collapsed - g + listOfNotNull(text.trim().takeIf { it.isNotEmpty() }); app.db.set("settings", "addons.collapsedGroups", collapsed.toList()) }
+                renaming = null }) { Text("Save") } },
+            dismissButton = { TextButton(onClick = { renaming = null }) { Text("Cancel") } })
     }
     when (val r = removing) {
         is BuiltInRow -> ConfirmDialog("Remove ${r.title}?", "It is switched off and leaves this list. What it has saved is kept, and you can put it back from the bottom of this page.",
@@ -130,6 +177,29 @@ internal class BuiltInRow(val id: String, val title: String, val subtitle: Strin
         val access = needs(app, a).map { AccessNames[it] ?: it }.sorted()
         ConfirmDialog("Turn on ${a.name}?", "It will be allowed to use:\n\n" + access.joinToString("\n") { "•  $it" } + (if (a.imported) "\n\nSomeone else wrote this add-on. Only turn it on if you trust where it came from." else ""),
             "Allow and turn on", destructive = false, onDismiss = { turningOn = null }) { turningOn = null; app.refreshRegistry(); UserAddons.setOn(app, a, true) { grantsFor(app, it) }; tick++; addonChanges.intValue++; onMessage("${a.name} is on") }
+    }
+}
+
+/** The line above a group of add-ons: tap to fold it away, hold or use the menu for the rest. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable private fun AddonGroupHeader(name: String, on: Int, size: Int, collapsed: Boolean, onToggle: () -> Unit, onAllOff: () -> Unit, onRename: (() -> Unit)?) {
+    var menu by remember { mutableStateOf(false) }
+    val rotation by androidx.compose.animation.core.animateFloatAsState(if (collapsed) -90f else 0f, label = "chevron")
+    Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).combinedClickable(onClick = onToggle, onLongClick = { menu = true }).padding(top = 10.dp, bottom = 2.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Outlined.ExpandMore, if (collapsed) "Expand $name" else "Collapse $name", Modifier.size(20.dp).graphicsLayer { rotationZ = rotation }, tint = MaterialTheme.colorScheme.primary)
+        Icon(Icons.Outlined.Folder, null, Modifier.padding(start = 6.dp).size(18.dp), tint = MaterialTheme.colorScheme.primary)
+        // The name takes the room it needs before the count; on a tight screen the count goes under it.
+        val title: @Composable (Modifier) -> Unit = { m -> Text(name, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = m) }
+        val count: @Composable () -> Unit = { Text("$on of $size on", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false) }
+        if (isTight()) Column(Modifier.padding(start = 8.dp).weight(1f)) { title(Modifier); count() }
+        else Row(Modifier.padding(start = 8.dp).weight(1f), verticalAlignment = Alignment.CenterVertically) { title(Modifier.weight(1f, fill = false)); Spacer(Modifier.width(10.dp)); count() }
+        Box {
+            IconButton(onClick = { menu = true }, modifier = Modifier.size(36.dp)) { Icon(Icons.Outlined.MoreVert, "Options for group $name", Modifier.size(20.dp)) }
+            ActionMenu(menu, { menu = false }, listOfNotNull(
+                MenuAction("Turn all off", Icons.Outlined.ToggleOff, enabled = on > 0, onClick = onAllOff),
+                onRename?.let { MenuAction("Rename or ungroup", Icons.Outlined.DriveFileRenameOutline, onClick = it) },
+            ))
+        }
     }
 }
 
@@ -306,12 +376,24 @@ internal class BuiltInRow(val id: String, val title: String, val subtitle: Strin
         confirmButton = { Button(enabled = !busy, onClick = { busy = true; scope.launch {
             val result = withContext(Dispatchers.IO) { runCatching {
                 if (info.addon) app.contentResolver.openInputStream(uri)!!.use { UserAddons.install(app, it) }.also { Setup.arrived(app, it.addon) }.summary to null
-                else app.contentResolver.openInputStream(uri)!!.use { dev.autom8.data.AutomationPack.read(app.db, it, if (replacing) same else null) }.also { r -> r.added.forEach { a -> if (a.id == same?.id) dev.autom8.runtime.Scheduler.configure(app, a) } }.also { r -> Setup.arrived(app, r.added) }.let { r -> r.summary to r.added.singleOrNull()?.takeIf { _ -> r.failed.isEmpty() }?.id }
+                else app.contentResolver.openInputStream(uri)!!.use { dev.autom8.data.AutomationPack.read(app.db, it, if (replacing) same else null) }.also { r -> r.added.forEach { a -> if (a.id == same?.id) dev.autom8.runtime.Scheduler.configure(app, a) } }.also { r -> Setup.arrived(app, r.added) }.let { r -> (r.summary + wider(app, same, r.added)) to r.added.singleOrNull()?.takeIf { _ -> r.failed.isEmpty() }?.id }
             } }
             if (info.addon && result.isSuccess) addonChanges.intValue++
             onDone(result.getOrNull()?.first ?: result.exceptionOrNull()?.message ?: "That file couldn't be read", info.addon && result.isSuccess, result.getOrNull()?.second)
         } }) { Text(when { !info.addon && same != null && replacing -> "Replace"; !info.addon -> "Import"; info.replaces?.same == true -> "Update"; info.replaces != null -> "Replace"; else -> "Add" }) } },
         dismissButton = { OutlinedButton(enabled = !busy, onClick = { onDone(null, false, null) }) { Text("Cancel") } })
+}
+
+/**
+ * A replaced automation keeps its access and its on switch. When the new code uses access the old code didn't, it is
+ * switched off, so it is looked at before it runs. Returns what to say about that, or nothing.
+ */
+private fun wider(app: Autom8App, old: Automation?, added: List<Automation>): String {
+    val now = added.firstOrNull { it.id == old?.id } ?: return ""
+    val extra = requiredGrants(app.registry, now.source, now.trigger) - requiredGrants(app.registry, old!!.source, old.trigger)
+    if (extra.isEmpty() || !now.enabled) return ""
+    val off = now.copy(enabled = false); app.db.save(off); dev.autom8.runtime.Scheduler.cancel(app, off.id); dev.autom8.runtime.Scheduler.configure(app, off)
+    return " It was switched off: the new version uses access the old one didn't (${extra.map { AccessNames[it] ?: it }.sorted().joinToString()}). Check it, then switch it on."
 }
 
 /** Asked before a theme or icon pack is added. Adding opens its page in Settings, where it can be switched on or off. */
@@ -361,7 +443,7 @@ private fun colourOf(hex: String?): androidx.compose.ui.graphics.Color = runCatc
     var query by androidx.compose.runtime.saveable.rememberSaveable(a.id) { mutableStateOf("") }
     var reset by remember(a.id) { mutableIntStateOf(0) }
     fun changed(s: dev.autom8.data.AddonSetting) = s.type != "secret" && values[s.key] != s.default
-    if (a.settings.size > 12) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(top = 6.dp), singleLine = true, placeholder = { Text("Search these settings") },
+    if (a.settings.size > 12) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(top = 6.dp), singleLine = true, placeholder = { FitText("Search these settings") },
         leadingIcon = { Icon(Icons.Outlined.Search, null) }, trailingIcon = if (query.isNotEmpty()) ({ IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, "Clear") } }) else null)
     val q = query.trim()
     groups.forEach { (group, all) ->

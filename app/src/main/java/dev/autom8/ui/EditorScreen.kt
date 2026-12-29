@@ -54,6 +54,8 @@ internal fun requiredGrants(registry: Registry, source: String, trigger: String)
         if (Regex("discord\\.sendTo\\s*\\(|Via\\.Discord").containsMatchIn(source)) add("network")
         if (Regex("agent\\.(run|decide)\\s*\\(").containsMatchIn(source)) addAll(listOf("ai", "network", "secrets", "launch", "uiControl"))
         if (Regex("ui\\.typeSecret\\s*\\(").containsMatchIn(source)) add("uiControl")
+        // Running another automation later, as opposed to this one again.
+        if (Regex("automations\\.later\\s*\\(\\s*\\{[^}]*\\bautomation\\s*=").containsMatchIn(source)) add("runAutomations")
     }
     return calls.toSet() + fromTrigger + shared + extra + addons
 }
@@ -148,12 +150,15 @@ internal fun requiredGrants(registry: Registry, source: String, trigger: String)
     fun runNow() { if (save()) { testLabel = null; running = System.currentTimeMillis(); Scheduler.enqueue(app, current()) } }
     fun runTest(src: String?, label: String, type: String = "manual", payload: Map<String, Any?> = emptyMap()) { if (save()) { testLabel = label; running = System.currentTimeMillis(); Scheduler.test(app, current(), src, type, payload) } }
 
+    // A narrow screen keeps the name readable: buttons that don't fit move into the menu, and the on/off switch gets a line of its own.
+    val widthDp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp; val textScale = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
+    val narrow = !landscape && widthDp < 380; val tiny = !landscape && widthDp < 350; val tight = widthDp / textScale < 300
     Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = {
         Column {
             TopAppBar(colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 title = {
                     Column(Modifier.clickable { rename = true }) {
-                        Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        FitText(name, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleMedium, min = .78f)
                         Text(error ?: status, style = MaterialTheme.typography.labelSmall, color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
                     }
                 },
@@ -173,9 +178,11 @@ internal fun requiredGrants(registry: Registry, source: String, trigger: String)
                         IconButton(onClick = { testing = true }) { Icon(Icons.Outlined.Science, "Test with sample event") }
                         IconButton(onClick = { runNow() }) { Icon(Icons.Outlined.PlayArrow, "Run") }
                     }
-                    IconButton(enabled = codeMode || undo.isNotEmpty(), onClick = { if (codeMode) editor.undo() else { val previous = undo.last(); redo = redo + source; undo = undo.dropLast(1); source = previous } }) { Icon(Icons.AutoMirrored.Outlined.Undo, "Undo") }
-                    IconButton(enabled = codeMode || redo.isNotEmpty(), onClick = { if (codeMode) editor.redo() else { val next = redo.last(); undo = undo + source; redo = redo.dropLast(1); source = next } }) { Icon(Icons.AutoMirrored.Outlined.Redo, "Redo") }
-                    IconButton(onClick = { if (save()) aiChange = true }) { Icon(Icons.Outlined.AutoAwesome, "Change it with AI") }
+                    val doUndo = { if (codeMode) editor.undo() else { val previous = undo.last(); redo = redo + source; undo = undo.dropLast(1); source = previous } }
+                    val doRedo = { if (codeMode) editor.redo() else { val next = redo.last(); undo = undo + source; redo = redo.dropLast(1); source = next } }
+                    if (!tiny) IconButton(enabled = codeMode || undo.isNotEmpty(), onClick = { if (codeMode) editor.undo() else { val previous = undo.last(); redo = redo + source; undo = undo.dropLast(1); source = previous } }) { Icon(Icons.AutoMirrored.Outlined.Undo, "Undo") }
+                    if (!tiny) IconButton(enabled = codeMode || redo.isNotEmpty(), onClick = { if (codeMode) editor.redo() else { val next = redo.last(); undo = undo + source; redo = redo.dropLast(1); source = next } }) { Icon(Icons.AutoMirrored.Outlined.Redo, "Redo") }
+                    if (!narrow) IconButton(onClick = { if (save()) aiChange = true }) { Icon(Icons.Outlined.AutoAwesome, "Change it with AI") }
                     IconButton(onClick = { settingsSheet = true }) {
                         BadgedBox(badge = { if (missing.isNotEmpty()) Badge() }) { Icon(Icons.Outlined.Tune, "Automation settings") }
                     }
@@ -183,6 +190,11 @@ internal fun requiredGrants(registry: Registry, source: String, trigger: String)
                         IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "Automation options") }
                         AppMenu(menu, { menu = false }) {
                             if (landscape) AppMenuItem(if (enabled) "Turn off" else "Turn on", if (enabled) Icons.Outlined.ToggleOn else Icons.Outlined.ToggleOff, onClick = { menu = false; enabled = !enabled; if (!enabled) Scheduler.cancel(app, original.id) })
+                            if (tiny) {
+                                AppMenuItem("Undo", Icons.AutoMirrored.Outlined.Undo, enabled = codeMode || undo.isNotEmpty(), onClick = { menu = false; doUndo() })
+                                AppMenuItem("Redo", Icons.AutoMirrored.Outlined.Redo, enabled = codeMode || redo.isNotEmpty(), onClick = { menu = false; doRedo() })
+                            }
+                            if (narrow) AppMenuItem("Change it with AI", Icons.Outlined.AutoAwesome, onClick = { menu = false; if (save()) aiChange = true })
                             AppMenuItem("Test with sample event…", Icons.Outlined.Science, onClick = { menu = false; testing = true })
                             AppMenuItem("Try without doing anything", Icons.Outlined.Visibility, onClick = { menu = false; if (save()) trying = true })
                             AppMenuItem("Rename", Icons.Outlined.DriveFileRenameOutline, onClick = { menu = false; rename = true })
@@ -199,16 +211,19 @@ internal fun requiredGrants(registry: Registry, source: String, trigger: String)
                         }
                     }
                 })
-            if (!landscape) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
-                    SegmentedButton(!codeMode && !blueprint, { codeMode = false; blueprint = false }, segShape(0, 3), icon = {}) { Text("Blocks", maxLines = 1, softWrap = false) }
-                    SegmentedButton(!codeMode && blueprint, { codeMode = false; blueprint = true }, segShape(1, 3), icon = {}) { Text("Blueprint", maxLines = 1, softWrap = false) }
-                    SegmentedButton(codeMode, { codeMode = true }, segShape(2, 3), icon = {}) { Text("Lua", maxLines = 1, softWrap = false) }
-                }
-                Spacer(Modifier.width(12.dp))
+            val onOff: @Composable () -> Unit = {
                 Text(if (enabled) "On" else "Off", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(end = 6.dp))
                 Switch(enabled, { enabled = it; if (!it) Scheduler.cancel(app, original.id) })
             }
+            if (!landscape) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
+                    SegmentedButton(!codeMode && !blueprint, { codeMode = false; blueprint = false }, segShape(0, 3), contentPadding = PaddingValues(horizontal = 6.dp), icon = {}) { FitText("Blocks", like = "Blueprint") }
+                    SegmentedButton(!codeMode && blueprint, { codeMode = false; blueprint = true }, segShape(1, 3), contentPadding = PaddingValues(horizontal = 6.dp), icon = {}) { FitText("Blueprint") }
+                    SegmentedButton(codeMode, { codeMode = true }, segShape(2, 3), contentPadding = PaddingValues(horizontal = 6.dp), icon = {}) { FitText("Lua", like = "Blueprint") }
+                }
+                if (!tight) { Spacer(Modifier.width(12.dp)); onOff() }
+            }
+            if (!landscape && tight) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) { onOff() }
             // Notices above the steps: stacked on a tall screen, two to a row on a short (sideways) one so the steps keep their room.
             val notices: @Composable (Modifier) -> Unit = { cell ->
                 androidx.compose.animation.AnimatedVisibility(missing.isNotEmpty(), cell, enter = AppearEnter, exit = AppearExit) { Callout("Needs access: " + missing.joinToString { AccessNames[it] ?: it }, Modifier.padding(top = 6.dp), icon = Icons.Outlined.Shield, color = Accent.Trigger, action = "Allow") { grants = grants + missing; Scheduler.cancel(app, original.id) } }
@@ -255,9 +270,9 @@ internal fun requiredGrants(registry: Registry, source: String, trigger: String)
                             val syntax = withContext(Dispatchers.IO) { LuaEngine(app, app.db, app.registry, app.secrets).syntax(snapshot) }
                             if (source == snapshot) { error = syntax; status = syntax ?: if (findings.isEmpty()) "No problems found" else "${findings.size} warning(s)" }
                         }
-                    }, modifier = Modifier.weight(1f)) { Icon(Icons.Outlined.Rule, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Check") }
+                    }, modifier = Modifier.weight(1f)) { Icon(Icons.Outlined.Rule, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); FitText("Check") }
                     FilledTonalIconButton(onClick = { testing = true }) { Icon(Icons.Outlined.Science, "Test with sample event") }
-                    Button(onClick = { runNow() }, modifier = Modifier.weight(1f)) { Icon(Icons.Outlined.PlayArrow, null); Spacer(Modifier.width(4.dp)); Text("Run") }
+                    Button(onClick = { runNow() }, modifier = Modifier.weight(1f)) { Icon(Icons.Outlined.PlayArrow, null); Spacer(Modifier.width(4.dp)); FitText("Run") }
                 }
             }
         }
@@ -485,7 +500,7 @@ private fun accessIcon(key: String) = when (key) {
     "messagesRead", "messagesSend" -> Icons.Outlined.Forum; "memory" -> Icons.Outlined.Psychology; "ai" -> Icons.Outlined.AutoAwesome; "speech" -> Icons.Outlined.RecordVoiceOver
     "network" -> Icons.Outlined.Public; "notifications" -> Icons.Outlined.Notifications; "launch" -> Icons.Outlined.OpenInNew; "secrets" -> Icons.Outlined.Key
     "notificationEvents" -> Icons.Outlined.NotificationsActive; "sharedData" -> Icons.Outlined.Storage; "deviceControl" -> Icons.Outlined.VolumeUp; "settings" -> Icons.Outlined.Tune
-    "uiControl" -> Icons.Outlined.Accessibility; "phoneCalls" -> Icons.Outlined.Call; "microphone" -> Icons.Outlined.Mic; "automations" -> Icons.Outlined.AutoAwesome; "gestures" -> Icons.Outlined.Gesture; "media" -> Icons.Outlined.MusicNote; "android" -> Icons.Outlined.Apps; "devices" -> Icons.Outlined.DevicesOther; else -> Icons.Outlined.AdminPanelSettings
+    "uiControl" -> Icons.Outlined.Accessibility; "phoneCalls" -> Icons.Outlined.Call; "microphone" -> Icons.Outlined.Mic; "automations" -> Icons.Outlined.AutoAwesome; "gestures" -> Icons.Outlined.Gesture; "media" -> Icons.Outlined.MusicNote; "android" -> Icons.Outlined.Apps; "devices" -> Icons.Outlined.DevicesOther; "clipboard" -> Icons.Outlined.ContentPaste; "runAutomations" -> Icons.Outlined.PlayCircle; "files" -> Icons.Outlined.Folder; "personal" -> Icons.Outlined.Person; else -> Icons.Outlined.AdminPanelSettings
 }
 
 /** Live output of the run started from the editor. */

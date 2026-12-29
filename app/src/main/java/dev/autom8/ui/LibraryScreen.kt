@@ -223,7 +223,7 @@ private fun squared(app: Autom8App, uri: Uri): ByteArray? = runCatching {
         }
         "search" ->
         item("search") {
-            OutlinedTextField(query, { query = it.take(60); page = 1 }, modifier = Modifier.fillMaxWidth().testTag("library_search"), singleLine = true, placeholder = { Text("Search the library") }, leadingIcon = { Icon(Icons.Outlined.Search, null) },
+            OutlinedTextField(query, { query = it.take(60); page = 1 }, modifier = Modifier.fillMaxWidth().testTag("library_search"), singleLine = true, placeholder = { FitText("Search the library") }, leadingIcon = { Icon(Icons.Outlined.Search, null) },
                 trailingIcon = if (query.isNotEmpty()) ({ IconButton(onClick = { query = ""; page = 1 }) { Icon(Icons.Outlined.Close, "Clear search") } }) else null)
             // One row: what, which device, in what order.
             Row(Modifier.padding(top = 8.dp).sideScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -645,7 +645,7 @@ private fun squared(app: Autom8App, uri: Uri): ByteArray? = runCatching {
                     Go("Sign in", name.isNotBlank() && password.isNotEmpty()) {
                         run({ password = ""; onMessage("Signed in"); onDone() }, failed = { e -> ((e as? Library.Refused)?.pending)?.let { p -> name = p; sentTo = "your email"; mode = "code"; true } ?: false }) { Library.signIn(app, name, password) } }
                     TextButton(onClick = { mode = "forgot"; error = null }) { Text("Forgot password?") }
-                    if (config?.google == true) OutlinedButton(onClick = { web(app, "${Library.SITE}/auth/google?app=1") }) { Text("Continue with Google") }
+                    if (config?.google == true) OutlinedButton(onClick = { Library.startedSignIn(app); web(app, "${Library.SITE}/auth/google?app=1") }) { Text("Continue with Google") }
                 }
                 "new" -> {
                     OutlinedTextField(name, { name = it.take(20) }, label = { Text("Username") }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("account_name"), supportingText = { Text("3 to 20 letters, numbers or underscores") })
@@ -660,7 +660,7 @@ private fun squared(app: Autom8App, uri: Uri): ByteArray? = runCatching {
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     Go("Create account", name.isNotBlank() && email.isNotBlank() && password.isNotEmpty() && accepted) {
                         if (password != again) error = "The two passwords are not the same." else { var shown = ""; run({ sentTo = shown; code = ""; mode = "code" }) { shown = Library.signUp(app, name, email, password, accepted) } } }
-                    if (config?.google == true) OutlinedButton(onClick = { web(app, "${Library.SITE}/auth/google?app=1") }) { Text("Continue with Google") }
+                    if (config?.google == true) OutlinedButton(onClick = { Library.startedSignIn(app); web(app, "${Library.SITE}/auth/google?app=1") }) { Text("Continue with Google") }
                 }
                 "code" -> {
                     Text("Enter the 6-digit code sent to $sentTo.", style = MaterialTheme.typography.bodyMedium)

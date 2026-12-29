@@ -58,7 +58,7 @@ import kotlinx.coroutines.withContext
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(if (u.addon) Icons.Outlined.Extension else Icons.Outlined.AccountTree, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.width(12.dp))
-                        Text(u.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1)
+                        Text(u.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         Text(shown(p), style = MaterialTheme.typography.labelLarge, color = if (p >= Energy.warnAt(app).coerceAtLeast(1)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
                     }
                     Box(Modifier.padding(start = 32.dp, top = 6.dp).fillMaxWidth().height(4.dp).background(MaterialTheme.colorScheme.surfaceVariant)) {
