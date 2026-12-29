@@ -4,6 +4,12 @@ An Android automation app. You build automations from blocks or in Lua, give eac
 
 Built with Kotlin, Jetpack Compose and native Lua 5.4. No root needed.
 
+
+
+https://github.com/user-attachments/assets/35d22fd5-ae32-455a-8ff6-06f9a09767f5
+
+
+
 ## Install
 
 Download `autom8.apk` from the [latest release](https://github.com/GhostInTheCron/autom8/releases/latest) and open it on your phone. Android will ask you to allow installs from your browser or file manager the first time.
